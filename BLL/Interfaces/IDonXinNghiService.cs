@@ -1,0 +1,16 @@
+﻿using Model;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace BLL.Interfaces
+{
+    public interface IDonXinNghiService
+    {
+        IEnumerable<dynamic> GetDanhSach(int? lopHocId, string? trangThai);
+        int TaoDon(DonXinNghi don);
+        bool DuyetDon(int id, string trangThai, int nguoiDuyetId);
+    }
+}

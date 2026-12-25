@@ -1,0 +1,713 @@
+{
+  "info": {
+    "name": "QuanLyTruongHoc - ApiGateway (Test Phan Quyen RBAC)",
+    "description": "Bộ test Postman theo từng phân quyền (Admin, GiaoVien, PhuHuynh) đi qua Ocelot API Gateway (https://localhost:7000). Lưu ý: Tắt 'Enable SSL certificate verification' trong Postman Settings nếu dùng https://localhost:7000, hoặc đổi biến baseUrl thành http://localhost:5000.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "https://localhost:7000" },
+    { "key": "admin_token", "value": "" },
+    { "key": "giaovien_token", "value": "" },
+    { "key": "phuhuynh_token", "value": "" },
+    { "key": "phuhuynh_id", "value": "53" },
+    { "key": "today", "value": "" }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const now = new Date();",
+          "const yyyy = now.getFullYear();",
+          "const mm = String(now.getMonth() + 1).padStart(2, '0');",
+          "const dd = String(now.getDate()).padStart(2, '0');",
+          "pm.collectionVariables.set('today', `${yyyy}-${mm}-${dd}`);"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "0. He Thong & Bao Mat (Chua Dang Nhap)",
+      "item": [
+        {
+          "name": "0.1 Health Check Gateway",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Gateway Healthy (200)', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.test('Backend API ket noi thanh cong', () => pm.expect(data.downstreamReachable).to.eql(true));",
+                  "pm.test('Co X-Correlation-Id header', () => pm.response.to.have.header('X-Correlation-Id'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "0.2 Goi API Admin KHONG co token (401)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api-admin/lop-hoc/get-all"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Chan truy cap khi khong co token (401)', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "0.3 Goi API GiaoVien voi token GIA (401)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer token-gia-khong-hop-le" }
+            ],
+            "url": "{{baseUrl}}/api-giaovien/hoc-sinh/get-all"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Chan truy cap khi token sai (401)', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1. Phan Quyen ADMIN (admin@truong.edu.vn)",
+      "item": [
+        {
+          "name": "1.1 Dang nhap Admin (Lay JWT)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@truong.edu.vn\",\n  \"matKhau\": \"123456\"\n}"
+            },
+            "url": "{{baseUrl}}/api/token"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Dang nhap Admin thanh cong (200)', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.test('Co accessToken va vaiTro Admin', () => {",
+                  "  pm.expect(data.accessToken).to.be.a('string').and.not.empty;",
+                  "  pm.expect(data.nguoiDung.vaiTro).to.include('Admin');",
+                  "});",
+                  "pm.collectionVariables.set('admin_token', data.accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.2 [Admin] Danh sach nguoi dung",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{admin_token}}", "type": "string" }]
+            },
+            "url": "{{baseUrl}}/api-admin/nguoi-dung/danh-sach"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Admin xem danh sach nguoi dung thanh cong (200)', () => pm.response.to.have.status(200));",
+                  "pm.test('Co header RateLimit tu Ocelot', () => pm.response.to.have.header('X-RateLimit-Limit'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.3 [Admin] Danh sach lop hoc",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{admin_token}}", "type": "string" }]
+            },
+            "url": "{{baseUrl}}/api-admin/lop-hoc/get-all"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Admin xem danh sach lop hoc thanh cong (200)', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.4 [Admin] Tim kiem hoc sinh (phan trang)",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{admin_token}}", "type": "string" }]
+            },
+            "url": "{{baseUrl}}/api-admin/hoc-sinh/search?tuKhoa=Học&soTrang=1&kichThuocTrang=10"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Admin tim kiem hoc sinh thanh cong (200)', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.5 [Admin] Dashboard chuyen can",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{admin_token}}", "type": "string" }]
+            },
+            "url": "{{baseUrl}}/api-admin/bao-cao/dashboard-chuyen-can"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Admin xem dashboard chuyen can thanh cong (200)', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.6 [Admin] Danh sach su kien",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{admin_token}}", "type": "string" }]
+            },
+            "url": "{{baseUrl}}/api-admin/su-kien/danh-sach"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Admin xem su kien thanh cong (200)', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.7 [Cheo Quyen] Admin goi API GiaoVien -> Chan 403",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{admin_token}}", "type": "string" }]
+            },
+            "url": "{{baseUrl}}/api-giaovien/lop-hoc/get-all"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Ocelot chan Admin goi route GiaoVien (403)', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.8 [Cheo Quyen] Admin goi API PhuHuynh -> Chan 403",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{admin_token}}", "type": "string" }]
+            },
+            "url": "{{baseUrl}}/api-phuhuynh/su-kien/danh-sach"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Ocelot chan Admin goi route PhuHuynh (403)', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Phan Quyen GIAO VIEN (giaovien1@truong.edu.vn)",
+      "item": [
+        {
+          "name": "2.1 Dang nhap GiaoVien (Lay JWT)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"giaovien1@truong.edu.vn\",\n  \"matKhau\": \"123456\"\n}"
+            },
+            "url": "{{baseUrl}}/api/token"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Dang nhap GiaoVien thanh cong (200)', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.test('Co accessToken va vaiTro GiaoVien', () => {",
+                  "  pm.expect(data.accessToken).to.be.a('string').and.not.empty;",
+                  "  pm.expect(data.nguoiDung.vaiTro).to.include('GiaoVien');",
+                  "});",
+                  "pm.collectionVariables.set('giaovien_token', data.accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.2 [GiaoVien] Danh sach lop hoc",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{giaovien_token}}", "type": "string" }]
+            },
+            "url": "{{baseUrl}}/api-giaovien/lop-hoc/get-all"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('GiaoVien xem danh sach lop hoc thanh cong (200)', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.3 [GiaoVien] Tim kiem hoc sinh lop 1",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{giaovien_token}}", "type": "string" }]
+            },
+            "url": "{{baseUrl}}/api-giaovien/hoc-sinh/search?lopHocId=1&soTrang=1&kichThuocTrang=10"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('GiaoVien tim kiem hoc sinh thanh cong (200)', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.4 [GiaoVien] Xem diem danh lop 1 hom nay",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{giaovien_token}}", "type": "string" }]
+            },
+            "url": "{{baseUrl}}/api-giaovien/diem-danh/danh-sach?lopHocId=1&ngay={{today}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('GiaoVien xem diem danh thanh cong (200)', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.5 [GiaoVien] Danh sach don xin nghi lop 1",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{giaovien_token}}", "type": "string" }]
+            },
+            "url": "{{baseUrl}}/api-giaovien/don-xin-nghi/danh-sach?lopHocId=1"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('GiaoVien xem don xin nghi thanh cong (200)', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.6 [GiaoVien] Xem ket qua hoc tap lop 1",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{giaovien_token}}", "type": "string" }]
+            },
+            "url": "{{baseUrl}}/api-giaovien/ket-qua/theo-lop?lopHocId=1&kyHoc=Học kỳ 1"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('GiaoVien xem ket qua hoc tap thanh cong (200)', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.7 [GiaoVien] Dashboard chuyen can lop 1",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{giaovien_token}}", "type": "string" }]
+            },
+            "url": "{{baseUrl}}/api-giaovien/bao-cao/dashboard-chuyen-can?lopHocId=1"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('GiaoVien xem dashboard chuyen can thanh cong (200)', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.8 [Cheo Quyen] GiaoVien goi API Admin -> Chan 403",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{giaovien_token}}", "type": "string" }]
+            },
+            "url": "{{baseUrl}}/api-admin/nguoi-dung/danh-sach"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Ocelot chan GiaoVien goi route Admin (403)', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.9 [Cheo Quyen] GiaoVien goi API PhuHuynh -> Chan 403",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{giaovien_token}}", "type": "string" }]
+            },
+            "url": "{{baseUrl}}/api-phuhuynh/su-kien/danh-sach"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Ocelot chan GiaoVien goi route PhuHuynh (403)', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Phan Quyen PHU HUYNH (phuhuynh2@gmail.com)",
+      "item": [
+        {
+          "name": "3.1 Dang nhap PhuHuynh (Lay JWT)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"phuhuynh2@gmail.com\",\n  \"matKhau\": \"123456\"\n}"
+            },
+            "url": "{{baseUrl}}/api/token"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Dang nhap PhuHuynh thanh cong (200)', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.test('Co accessToken va vaiTro PhuHuynh', () => {",
+                  "  pm.expect(data.accessToken).to.be.a('string').and.not.empty;",
+                  "  pm.expect(data.nguoiDung.vaiTro).to.include('PhuHuynh');",
+                  "});",
+                  "pm.collectionVariables.set('phuhuynh_token', data.accessToken);",
+                  "pm.collectionVariables.set('phuhuynh_id', String(data.nguoiDung.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.2 [PhuHuynh] Xem danh sach con",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{phuhuynh_token}}", "type": "string" }]
+            },
+            "url": "{{baseUrl}}/api-phuhuynh/hoc-sinh/danh-sach-con/{{phuhuynh_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('PhuHuynh xem danh sach con thanh cong (200)', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.3 [PhuHuynh] Xem ho so hoc sinh #1",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{phuhuynh_token}}", "type": "string" }]
+            },
+            "url": "{{baseUrl}}/api-phuhuynh/hoc-sinh/1"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('PhuHuynh xem chi tiet hoc sinh thanh cong (200)', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.4 [PhuHuynh] Xem lich su suc khoe hoc sinh #1",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{phuhuynh_token}}", "type": "string" }]
+            },
+            "url": "{{baseUrl}}/api-phuhuynh/hoc-sinh/lich-su-suc-khoe/1"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('PhuHuynh xem lich su suc khoe thanh cong (200)', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.5 [PhuHuynh] Xuat phieu diem hoc sinh #1",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{phuhuynh_token}}", "type": "string" }]
+            },
+            "url": "{{baseUrl}}/api-phuhuynh/ket-qua/xuat-phieu-diem/1?kyHoc=Học kỳ 1"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('PhuHuynh xem phieu diem thanh cong (200)', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.6 [PhuHuynh] Xem danh sach su kien",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{phuhuynh_token}}", "type": "string" }]
+            },
+            "url": "{{baseUrl}}/api-phuhuynh/su-kien/danh-sach"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('PhuHuynh xem su kien thanh cong (200)', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.7 [PhuHuynh] Xem hop thu lien lac",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{phuhuynh_token}}", "type": "string" }]
+            },
+            "url": "{{baseUrl}}/api-phuhuynh/lien-lac/hop-thu-den/{{phuhuynh_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('PhuHuynh xem hop thu thanh cong (200)', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.8 [Cheo Quyen] PhuHuynh goi API Admin -> Chan 403",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{phuhuynh_token}}", "type": "string" }]
+            },
+            "url": "{{baseUrl}}/api-admin/lop-hoc/get-all"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Ocelot chan PhuHuynh goi route Admin (403)', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.9 [Cheo Quyen] PhuHuynh goi API GiaoVien -> Chan 403",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{phuhuynh_token}}", "type": "string" }]
+            },
+            "url": "{{baseUrl}}/api-giaovien/lop-hoc/get-all"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Ocelot chan PhuHuynh goi route GiaoVien (403)', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

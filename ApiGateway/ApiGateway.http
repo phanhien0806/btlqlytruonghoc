@@ -1,0 +1,38 @@
+@Gateway_HostAddress = https://localhost:7000
+@Token = <paste-jwt-access-token-here>
+
+### 1. Kiểm tra trạng thái Gateway
+GET {{Gateway_HostAddress}}/health
+Accept: application/json
+
+### 2. Đăng nhập (không cần token)
+POST {{Gateway_HostAddress}}/gateway/NguoiDung/dang-nhap
+Content-Type: application/json
+
+{
+  "email": "admin@truong.edu.vn",
+  "matKhau": "123456"
+}
+
+### 3. Admin - Lấy danh sách người dùng
+GET {{Gateway_HostAddress}}/gateway/NguoiDung/danh-sach
+Authorization: Bearer {{Token}}
+
+### 4. Admin - Lấy danh sách lớp học
+GET {{Gateway_HostAddress}}/gateway/Admin/lop-hoc/get-all
+Authorization: Bearer {{Token}}
+
+### 5. Giáo viên - Tìm kiếm học sinh
+GET {{Gateway_HostAddress}}/gateway/GiaoVien/hoc-sinh/search?soTrang=1&kichThuocTrang=10
+Authorization: Bearer {{Token}}
+
+### 6. Phụ huynh - Xem danh sách sự kiện
+GET {{Gateway_HostAddress}}/gateway/PhuHuynh/su-kien/danh-sach
+Authorization: Bearer {{Token}}
+
+### 7. Resource route - Danh sách sự kiện
+GET {{Gateway_HostAddress}}/gateway/SuKien/danh-sach
+Authorization: Bearer {{Token}}
+
+### 8. Đăng xuất
+POST {{Gateway_HostAddress}}/gateway/NguoiDung/dang-xuat
